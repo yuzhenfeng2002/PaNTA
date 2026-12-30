@@ -33,7 +33,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $version = ([xml](Get-Content PaNTA.nuspec -Raw)).package.metadata.version
+          $metadata = ([xml](Get-Content PaNTA.nuspec -Raw)).package.metadata
+          if ($metadata.id -cne 'PaNTA') { throw "Unexpected NuGet package ID" }
+          $version = $metadata.version
           if (!(Select-String -Quiet -SimpleMatch "VERSION $version LANGUAGES" CMakeLists.txt)) {
             throw "The NuGet and CMake versions differ"
           }
@@ -79,11 +81,20 @@ jobs:
           cmake --build native --config Release
           .\native\Release\check_panta.exe
 
-      - name: Publish to GitHub Packages
+      - name: Publish only new versions of the existing private package
         env:
           PACKAGE_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          $uri = "https://api.github.com/users/yuzhenfeng2002/packages/nuget/PaNTA"
+          $headers = @{Authorization = "Bearer $env:PACKAGE_TOKEN"}
+          $pkg = Invoke-RestMethod $uri -Headers $headers -ErrorAction Stop
+          if ($pkg.visibility -ne 'private') { throw "Refusing to publish without confirmed private visibility" }
+          $versions = Invoke-RestMethod "$uri/versions?per_page=100" -Headers $headers -ErrorAction Stop
+          if ($versions.name -contains $env:VERSION) {
+            Write-Host "PaNTA $env:VERSION already exists. Skipping upload and verifying it."
+            exit 0
+          }
           $source = "https://nuget.pkg.github.com/yuzhenfeng2002/index.json"
           dotnet nuget push $env:PACKAGE_PATH --api-key $env:PACKAGE_TOKEN --source $source
 
@@ -94,17 +105,33 @@ jobs:
           $uri = "https://api.github.com/users/yuzhenfeng2002/packages/nuget/PaNTA"
           $headers = @{Authorization = "Bearer $env:PACKAGE_TOKEN"}
           for ($n = 0; $n -lt 10; $n++) {
-            try {
-              $pkg = Invoke-RestMethod $uri -Headers $headers
-              $versions = Invoke-RestMethod "$uri/versions" -Headers $headers
-              if ($versions.name -contains $env:VERSION) {
-                if ($pkg.visibility -ne "private") { throw "Unexpected visibility" }
-                Write-Host "Verified private PaNTA $env:VERSION"
-                exit 0
-              }
-            } catch {
-              if ($n -eq 9) { throw }
+            $pkg = Invoke-RestMethod $uri -Headers $headers -ErrorAction Stop
+            if ($pkg.visibility -ne 'private') { throw "Unexpected visibility" }
+            $versions = Invoke-RestMethod "$uri/versions?per_page=100" -Headers $headers -ErrorAction Stop
+            if ($versions.name -contains $env:VERSION) {
+              Write-Host "Verified private PaNTA $env:VERSION"
+              exit 0
             }
             Start-Sleep 6
           }
           throw "Version not found"
+
+      - name: Compare the registry download with the tested C++ files
+        env:
+          PACKAGE_TOKEN: ${{ github.token }}
+        run: |
+          $secret = ConvertTo-SecureString $env:PACKAGE_TOKEN -AsPlainText -Force
+          $auth = @{Authentication = 'Basic'; Credential = [pscredential]::new($env:GITHUB_ACTOR, $secret)}
+          $index = Invoke-RestMethod 'https://nuget.pkg.github.com/yuzhenfeng2002/index.json' @auth
+          $base = ($index.resources | Where-Object { $_.'@type' -eq 'PackageBaseAddress/3.0.0' } | Select-Object -First 1).'@id'
+          if ($base -notlike 'https://nuget.pkg.github.com/*') { throw "Unexpected NuGet download host" }
+          $v = $env:VERSION.ToLowerInvariant()
+          $url = "$($base.TrimEnd('/'))/panta/$v/panta.$v.nupkg"
+          Invoke-WebRequest $url @auth -OutFile published.nupkg -MaximumRetryCount 3 -RetryIntervalSec 5
+          [IO.Compression.ZipFile]::ExtractToDirectory("$PWD/published.nupkg", "$PWD/published")
+          foreach ($file in 'CMakeLists.txt','PACKAGE.md','build/native/PaNTA.targets','include/path_newton.hpp','src/path_newton.cpp','src/tntp.cpp','tests/test.cpp') {
+            $tested = (Get-Content "restored/PaNTA/$file" -Raw).Replace("`r`n", "`n")
+            $remote = (Get-Content "published/$file" -Raw).Replace("`r`n", "`n")
+            if ($remote -cne $tested) { throw "Published $file differs. Bump the package version for changes." }
+          }
+          Write-Host "All seven files in the downloaded package match the tested files."

@@ -1,5 +1,14 @@
 name: Publish PaNTA
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Build host (Windows also checks native MSBuild imports)
+        type: choice
+        default: ubuntu-24.04
+        options:
+          - ubuntu-24.04
+          - windows-2022
 
 permissions:
   contents: read
@@ -10,7 +19,10 @@ concurrency: panta-nuget
 jobs:
   publish:
     if: github.repository == 'yuzhenfeng2002/PaNTA' && github.ref == 'refs/heads/main'
-    runs-on: windows-2022
+    runs-on: ${{ inputs.runner }}
+    defaults:
+      run:
+        shell: pwsh
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -27,17 +39,28 @@ jobs:
           }
           "VERSION=$version" >> $env:GITHUB_ENV
           New-Item -Type Directory -Path feed | Out-Null
-          nuget pack PaNTA.nuspec -Properties "commit=$env:GITHUB_SHA" -OutputDirectory feed -NonInteractive
-          nuget install PaNTA -Version $version -Source "$PWD\feed" -OutputDirectory restored -ExcludeVersion -DirectDownload -NonInteractive
+          if ($IsWindows) {
+            nuget pack PaNTA.nuspec -Properties "commit=$env:GITHUB_SHA" -OutputDirectory feed -NonInteractive
+            nuget install PaNTA -Version $version -Source "$PWD\feed" -OutputDirectory restored -ExcludeVersion -DirectDownload -NonInteractive
+          } else {
+            (Get-Content PaNTA.nuspec -Raw).Replace('\', '/') | Set-Content PaNTA.nuspec
+            dotnet pack PaNTA.nuspec "--property:commit=$env:GITHUB_SHA" --output feed
+            New-Item -ItemType Directory -Path restored/PaNTA -Force | Out-Null
+            unzip -q "feed/PaNTA.$env:VERSION.nupkg" -d restored/PaNTA
+          }
+          foreach ($file in 'build/native/PaNTA.targets','include/path_newton.hpp','src/path_newton.cpp','src/tntp.cpp') {
+            if (!(Test-Path "restored/PaNTA/$file")) { throw "Missing $file" }
+          }
 
       - name: Build and test the restored C++ package
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          cmake -S restored/PaNTA -B out -DPANTA_BUILD_TESTS=ON
+          cmake -S restored/PaNTA -B out -DPANTA_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build out --config Release
           ctest --test-dir out -C Release --output-on-failure
 
       - name: Test native MSBuild imports in a separate project
+        if: runner.os == 'Windows'
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           New-Item -Type Directory -Path consumer | Out-Null

@@ -60,7 +60,9 @@ Each OD contributes nonnegative excess cost, so a partial sum can reject a round
 
 ## Results
 
-All solvers used one CPU thread and reached an independently verified relative gap $\le 10^{-8}$. **Speedup** is baseline median time divided by PANTA median time in the same experiment. Above 1× favors PANTA.
+### Default relative gap
+
+All solvers reached a verified gap of $10^{-8}$ or less on one CPU thread. **Speedup** divides the baseline median time by PANTA’s median time. Above 1× favors PANTA.
 
 - **Algorithms.** Our [iGP reimplementation](benchmarks/igp.md) follows the schedule of Xie, Nie and Liu (2018). **iGP (48)** shares PANTA's initialization, pricing rule, gap checks and 48-sweep cap. Both cancel shared links. [Optimized Greedy](benchmarks/README.md) also allows 48 sweeps.
 - **Ablations.** [Time saved](benchmarks/ablations.md) compares exact curvature with summed path derivatives (grouping off), then grouped with individual exchanges (exact curvature). Negative means slower. The two savings are measured separately.
@@ -80,9 +82,21 @@ All solvers used one CPU thread and reached an independently verified relative g
 | **Wins** | **10/10** | **7/10** | **9/10** | **7/10** | **8/10** |
 | **Geometric mean** | **1.88×** | **1.18×** | **2.31×** | **+23.2%** | **+7.1%** |
 
-Geometric means weight networks equally and use time ratios before conversion to percentages. On Chicago Sketch, the speedup falls from 2.20× against iGP to 1.05× against iGP (48). Philadelphia has one run per solver in each algorithm comparison. Small differences can reflect timing noise.
+Geometric means weight networks equally. Philadelphia has one run per solver in each comparison. Small differences can reflect timing noise.
 
 [iGP benchmark code](benchmarks/compare_igp.py) · [Greedy runs](benchmarks/trials.csv) · [Ablation runs](benchmarks/components.csv) · [Direction counts](benchmarks/directions.csv)
+
+### Tighter convergence
+
+In a [separate rerun](benchmarks/convergence/), a pass required both solver convergence and an independent gap check on flows rebuilt from the returned paths. Speedups are geometric means. Parentheses show PANTA wins among networks **both methods passed**. A dash means no shared passes.
+
+| Relative gap | PANTA passed | vs. iGP | vs. iGP (48) | vs. Greedy |
+|---|---:|---:|---:|---:|
+| $10^{-12}$ | 10/10 | 2.03× (10/10) | 1.26× (7/10) | 4.91× (8/9) |
+| $10^{-15}$ | 6/10 | 1.93× (4/4) | 1.25× (5/5) | — |
+| $10^{-15}$, extended | 10/10 | 1.42× (8/9) | 1.44× (10/10) | 2.94× (4/4) |
+
+The experimental build uses extended precision, a lower exchange cutoff where applicable and longer time limits. PANTA’s geometric mean runtime at $10^{-15}$ with these changes was 4.77× its standard runtime at $10^{-12}$. The package default remains $10^{-8}$.
 
 ## C++
 

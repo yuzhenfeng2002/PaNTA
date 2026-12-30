@@ -60,49 +60,29 @@ Each OD contributes nonnegative excess cost, so a partial sum can reject a round
 
 ## Results
 
-### What did each idea contribute?
+All solvers used one CPU thread and reached an independently verified relative gap $\le 10^{-8}$. **Speedup** is baseline median time divided by PANTA median time in the same experiment. Above 1× favors PANTA.
 
-Each percentage is the reduction in median solve time when enabling one feature, measured on a single CPU thread at relative gap $10^{-8}$. **Negative means slower.** Philadelphia has two paired runs for curvature and one for grouping. Small differences can reflect timing noise.
+- **Algorithms.** Our [iGP reimplementation](benchmarks/igp.md) follows the schedule of Xie, Nie and Liu (2018). **iGP (48)** shares PANTA's initialization, pricing rule, gap checks and 48-sweep cap. Both cancel shared links. [Optimized Greedy](benchmarks/README.md) also allows 48 sweeps.
+- **Ablations.** [Time saved](benchmarks/ablations.md) compares exact curvature with summed path derivatives (grouping off), then grouped with individual exchanges (exact curvature). Negative means slower. The two savings are measured separately.
 
-- **Curvature** replaces the sum of the two path derivatives with the exact directional curvature. Grouping stays off and both versions scan the same links.
-- **Grouping** switches `Options::group` from false to true with exact curvature in both runs.
-- **Candidates → groups** counts exchanges before and after merging, summed over rounds of the grouped run. The two percentages come from separate experiments and cannot be added.
-
-| Network | Curvature | Grouping | Candidates → groups |
-|---|---:|---:|---:|
-| Sioux Falls | +2.2% | +13.8% | 504 → 331 |
-| EMA | +22.0% | −13.7% | 72 → 52 |
-| Anaheim | +57.5% | +2.6% | 222 → 149 |
-| Berlin district | −20.7% | +5.9% | 109 → 56 |
-| Chicago Sketch | +17.7% | +4.7% | 12,059 → 4,267 |
-| Barcelona | +64.3% | +4.0% | 2,260 → 1,102 |
-| Winnipeg | +40.9% | +11.7% | 3,711 → 2,211 |
-| Berlin Center | −17.4% | −1.0% | 1,424 → 697 |
-| Birmingham | −7.0% | +21.4% | 71,734 → 26,901 |
-| Philadelphia | +16.1% | +16.9% | 1,794,248 → 588,708 |
-
-Exact curvature reduced median time on **7 of 10 networks** and grouping on **8 of 10**. Chicago Sketch had 64.6% fewer directions but saved only 4.7% of solve time. On EMA, grouping added a round and cost 13.7% more time.
-
-### Full solver versus optimized Greedy
-
-Both methods share path storage, shortest-path routines, initialization and the 48-sweep cap. This comparison includes differences in scheduling and update rules. Times are median milliseconds.
-
-| Network | Runs | Greedy (ms) | Path Newton (ms) | Speedup | Time saved |
+| Network | iGP | iGP (48) | Greedy | Curvature | Grouping |
 |---|---:|---:|---:|---:|---:|
-| Sioux Falls | 17 | 1.483 | 0.555 | 2.67× | +62.6% |
-| EMA | 17 | 0.661 | 0.469 | 1.41× | +29.1% |
-| Anaheim | 13 | 6.970 | 1.780 | 3.92× | +74.5% |
-| Berlin district | 11 | 8.184 | 8.850 | 0.92× | −8.1% |
-| Chicago Sketch | 7 | 179.395 | 110.681 | 1.62× | +38.3% |
-| Barcelona | 7 | 200.071 | 31.154 | 6.42× | +84.4% |
-| Winnipeg | 7 | 188.003 | 54.651 | 3.44× | +70.9% |
-| Berlin Center | 3 | 1,437.839 | 1,395.687 | 1.03× | +2.9% |
-| Birmingham | 1 | 16,479.479 | 6,543.987 | 2.52× | +60.3% |
-| Philadelphia | 1 | 121,489.191 | 36,341.871 | 3.34× | +70.1% |
+| Sioux Falls | 1.93× | 1.59× | 2.67× | +2.2% | +13.8% |
+| EMA | 1.50× | 0.86× | 1.41× | +22.0% | −13.7% |
+| Anaheim | 1.72× | 1.49× | 3.92× | +57.5% | +2.6% |
+| Berlin district | 1.37× | 1.01× | 0.92× | −20.7% | +5.9% |
+| Chicago Sketch | 2.20× | 1.05× | 1.62× | +17.7% | +4.7% |
+| Barcelona | 1.75× | 1.14× | 6.42× | +64.3% | +4.0% |
+| Winnipeg | 1.51× | 1.55× | 3.44× | +40.9% | +11.7% |
+| Berlin Center | 1.74× | 0.98× | 1.03× | −17.4% | −1.0% |
+| Birmingham | 2.05× | 0.996× | 2.52× | −7.0% | +21.4% |
+| Philadelphia | 3.85× | 1.42× | 3.34× | +16.1% | +16.9% |
+| **Wins** | **10/10** | **7/10** | **9/10** | **7/10** | **8/10** |
+| **Geometric mean** | **1.88×** | **1.18×** | **2.31×** | **+23.2%** | **+7.1%** |
 
-The full solver won **9 of 10 networks** with a **2.31×** geometric mean speedup. Birmingham and Philadelphia have one run per solver in this comparison. In a separate seven-network test against the [public Greedy implementation](https://github.com/junxie016/Open-TNM/tree/a1d4be79c2c79636b32867d3b3cf2220c1c31029/Greedy), the speedup was **13.18×**. That figure also includes implementation differences.
+Geometric means weight networks equally and use time ratios before conversion to percentages. On Chicago Sketch, the speedup falls from 2.20× against iGP to 1.05× against iGP (48). Philadelphia has one run per solver in each algorithm comparison. Small differences can reflect timing noise.
 
-[Component tests and timings](benchmarks/ablations.md) · [Greedy trials](benchmarks/README.md) · [C++ API](include/path_newton.hpp) · [Example](examples/solve.cpp)
+[iGP benchmark code](benchmarks/compare_igp.py) · [Greedy runs](benchmarks/trials.csv) · [Ablation runs](benchmarks/components.csv) · [Direction counts](benchmarks/directions.csv)
 
 ## C++
 

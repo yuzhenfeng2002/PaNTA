@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>PaNTA</id>
+    <version>0.1.0</version>
+    <authors>Yuzhen Feng</authors>
+    <projectUrl>https://github.com/yuzhenfeng2002/PaNTA</projectUrl>
+    <repository type="git" url="https://github.com/yuzhenfeng2002/PaNTA" commit="$commit$" />
+    <readme>PACKAGE.md</readme>
+    <description>Static user equilibrium traffic assignment in C++17. Includes grouped Newton path exchanges, a TNTP reader, CMake support and native MSBuild integration.</description>
+    <tags>native cpp traffic-assignment user-equilibrium transportation optimization</tags>
+  </metadata>
+  <files>
+    <file src="PaNTA.targets" target="build\native" />
+    <file src="CMakeLists.txt" target="" />
+    <file src="PACKAGE.md" target="" />
+    <file src="include\path_newton.hpp" target="include" />
+    <file src="src\path_newton.cpp" target="src" />
+    <file src="src\tntp.cpp" target="src" />
+    <file src="tests\test.cpp" target="tests" />
+  </files>
+</package>

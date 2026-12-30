@@ -86,7 +86,7 @@ Geometric means weight networks equally and use time ratios before conversion to
 
 ## C++
 
-Run `make && make test`. Link against `build/libpath_newton.a`.
+[Build with CMake](PACKAGE.md) and link `PaNTA::PaNTA`, or run `make && make test` and link `build/libpath_newton.a`.
 
 ```cpp
 #include "path_newton.hpp"

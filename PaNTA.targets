@@ -1,0 +1,21 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- The package builds the solver with the consuming project's C++ runtime. -->
+  <PropertyGroup>
+    <PaNTARoot>$(MSBuildThisFileDirectory)..\..\</PaNTARoot>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(PaNTARoot)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="$(PaNTARoot)src\path_newton.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ObjectFileName>$(IntDir)PaNTA.path_newton.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(PaNTARoot)src\tntp.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <ObjectFileName>$(IntDir)PaNTA.tntp.obj</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+</Project>

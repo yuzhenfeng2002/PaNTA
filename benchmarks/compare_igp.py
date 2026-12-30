@@ -192,4 +192,7 @@ if __name__ == "__main__":
         if args.output.exists():
             parser.error("Output already exists")
         run(args.run, args.output, selected)
-    summarize(args.output or HERE / "igp.csv", selected)
+    if args.output is None:
+        parser.print_help()
+    else:
+        summarize(args.output, selected)

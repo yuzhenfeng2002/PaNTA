@@ -1,4 +1,4 @@
-# Path Newton for traffic assignment
+# PAth Newton for Traffic Assignment (PANTA)
 
 A C++17 solver for static user equilibrium. It maintains feasible route flows while updating link costs.
 
